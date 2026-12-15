@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>3D Do'kon</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{
+  --bg:var(--tg-theme-bg-color,#fff);--fg:var(--tg-theme-text-color,#111);
+  --hint:var(--tg-theme-hint-color,#8a8a8e);--link:var(--tg-theme-link-color,#2481cc);
+  --btn:var(--tg-theme-button-color,#2481cc);--btn-fg:var(--tg-theme-button-text-color,#fff);
+  --card:var(--tg-theme-secondary-bg-color,#f2f2f7);--r:14px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 -apple-system,system-ui,Roboto,sans-serif;padding-bottom:24px}
+h1{font-size:20px;margin:0;padding:16px 16px 4px}
+.sub{color:var(--hint);padding:0 16px 12px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 12px}
+.card{background:var(--card);border-radius:var(--r);overflow:hidden;cursor:pointer}
+.card img,.ph{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:#0001}
+.ph{display:flex;align-items:center;justify-content:center;font-size:40px}
+.card .b{padding:8px 10px 12px}
+.name{font-weight:600;font-size:15px}
+.price{color:var(--link);font-weight:600;margin-top:2px}
+.view{display:none;padding:0 0 16px}
+.back{background:none;border:0;color:var(--link);font-size:16px;padding:12px 16px}
+.hero{width:100%;max-height:360px;object-fit:cover;display:block}
+.sec{padding:12px 16px}
+label{display:block;font-size:13px;color:var(--hint);margin:14px 0 6px}
+input,textarea{width:100%;padding:12px;border-radius:10px;border:1px solid #0002;background:var(--card);color:var(--fg);font:inherit}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:8px 14px;border-radius:20px;background:var(--card);border:2px solid transparent;cursor:pointer}
+.chip.on{border-color:var(--btn);font-weight:600}
+.qty{display:flex;align-items:center;gap:16px}
+.qty button{width:40px;height:40px;border-radius:50%;border:0;background:var(--card);color:var(--fg);font-size:22px}
+.qty span{font-size:18px;min-width:24px;text-align:center}
+.btn{width:100%;padding:14px;border:0;border-radius:12px;background:var(--btn);color:var(--btn-fg);font-size:16px;font-weight:600;margin-top:12px}
+.btn.sec2{background:var(--card);color:var(--fg)}
+.btn:disabled{opacity:.5}
+.total{font-size:18px;font-weight:700;margin-top:16px}
+.ok{text-align:center;padding:60px 24px}
+.ok .big{font-size:64px}
+.err{color:#d33;font-size:14px;margin-top:10px;min-height:18px}
+.small{font-size:13px;color:var(--hint);margin-top:6px}
+</style>
+</head>
+<body>
+
+<div id="list">
+  <h1>🛍 3D Do'kon</h1>
+  <div class="sub">3D printerda tayyorlangan mahsulotlar</div>
+  <div class="grid" id="grid"></div>
+  <div class="sub" id="empty" style="display:none;text-align:center;padding-top:40px">Hozircha mahsulot yo'q</div>
+</div>
+
+<div id="detail" class="view">
+  <button class="back" id="back">‹ Orqaga</button>
+  <div id="hero"></div>
+  <div class="sec">
+    <div class="name" id="pname" style="font-size:20px"></div>
+    <div class="price" id="pprice" style="font-size:18px"></div>
+    <p id="pdesc" style="color:var(--hint);margin:8px 0 0"></p>
+
+    <div id="colorBox"><label>Rang</label><div class="chips" id="chips"></div></div>
+
+    <label>Soni</label>
+    <div class="qty"><button id="minus">−</button><span id="qty">1</span><button id="plus">+</button></div>
+
+    <label>Telefon raqam</label>
+    <input id="phone" type="tel" inputmode="tel" placeholder="+998 90 123 45 67" autocomplete="tel">
+
+    <label>Joylashuv</label>
+    <button class="btn sec2" id="locBtn" style="margin-top:0">📍 Lokatsiyani yuborish</button>
+    <div class="small" id="locInfo"></div>
+    <label>Manzil (ixtiyoriy, lokatsiya bo'lsa)</label>
+    <textarea id="addr" rows="2" placeholder="Viloyat, tuman, ko'cha, uy"></textarea>
+
+    <label>Izoh (ixtiyoriy)</label>
+    <input id="comment" placeholder="Qo'shimcha istaklar">
+
+    <div class="total" id="total"></div>
+    <div class="err" id="err"></div>
+    <button class="btn" id="submit">Buyurtma berish</button>
+    <div class="small" style="text-align:center">To'lov — yetkazib berilganda</div>
+  </div>
+</div>
+
+<div id="done" class="view">
+  <div class="ok">
+    <div class="big">✅</div>
+    <h2 id="doneTitle">Buyurtma qabul qilindi!</h2>
+    <p style="color:var(--hint)">Tez orada administrator siz bilan bog'lanadi.</p>
+    <button class="btn" id="again">Do'konga qaytish</button>
+  </div>
+</div>
+
+<script>
+const tg = window.Telegram?.WebApp;
+if (tg){ tg.ready(); tg.expand(); }
+const $ = id => document.getElementById(id);
+const fmt = n => Number(n).toLocaleString('ru-RU').replace(/ /g,' ') + " so'm";
+let products = [], cur = null, qty = 1, color = '', loc = null;
+
+function show(v){ for (const id of ['list','detail','done']) $(id).style.display = id===v ? 'block':'none'; window.scrollTo(0,0); }
+function esc(s){ const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+
+function img(p, cls){
+  return p.photo ? `<img class="${cls}" src="${esc(p.photo)}" alt="" loading="lazy">` : `<div class="ph">📦</div>`;
+}
+
+async function load(){
+  try{
+    const r = await fetch('/api/products'); products = await r.json();
+  }catch(e){ products = []; }
+  $('grid').innerHTML = products.map(p => `
+    <div class="card" data-id="${p.id}">${img(p,'')}
+      <div class="b"><div class="name">${esc(p.name)}</div><div class="price">${fmt(p.price)}</div></div>
+    </div>`).join('');
+  $('empty').style.display = products.length ? 'none':'block';
+  document.querySelectorAll('.card').forEach(c => c.onclick = () => open(+c.dataset.id));
+  const sp = tg?.initDataUnsafe?.start_param;           // kanal e'lonidan: ?startapp=p3
+  const m = sp && /^p(\d+)$/.exec(sp);
+  if (m && products.some(p => p.id === +m[1])) open(+m[1]);
+}
+
+function open(id){
+  cur = products.find(p => p.id === id); qty = 1; color = cur.colors[0] || ''; loc = null;
+  $('hero').innerHTML = img(cur,'hero');
+  $('pname').textContent = cur.name; $('pprice').textContent = fmt(cur.price);
+  $('pdesc').textContent = cur.description || '';
+  $('colorBox').style.display = cur.colors.length ? 'block':'none';
+  $('chips').innerHTML = cur.colors.map(c => `<div class="chip ${c===color?'on':''}" data-c="${esc(c)}">${esc(c)}</div>`).join('');
+  document.querySelectorAll('.chip').forEach(ch => ch.onclick = () => {
+    color = ch.dataset.c; document.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x===ch));
+  });
+  $('locInfo').textContent = ''; $('locBtn').textContent = '📍 Lokatsiyani yuborish'; $('err').textContent = '';
+  upd(); show('detail');
+}
+function upd(){ $('qty').textContent = qty; $('total').textContent = 'Jami: ' + fmt(cur.price * qty); }
+
+$('minus').onclick = () => { if (qty>1){ qty--; upd(); } };
+$('plus').onclick  = () => { if (qty<50){ qty++; upd(); } };
+$('back').onclick  = () => show('list');
+$('again').onclick = () => show('list');
+
+function setLoc(lat, lon){
+  loc = {lat, lon};
+  $('locBtn').textContent = '✅ Lokatsiya olindi';
+  $('locInfo').textContent = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+}
+function browserLoc(){
+  if (!navigator.geolocation){ $('locInfo').textContent = 'Lokatsiya mavjud emas — manzilni yozing.'; return; }
+  navigator.geolocation.getCurrentPosition(
+    p => setLoc(p.coords.latitude, p.coords.longitude),
+    () => { $('locInfo').textContent = 'Lokatsiyaga ruxsat berilmadi — manzilni yozing.'; },
+    {enableHighAccuracy:true, timeout:10000});
+}
+$('locBtn').onclick = () => {
+  const lm = tg?.LocationManager;                         // Telegram 8.0+
+  if (!lm) return browserLoc();
+  lm.init(() => {
+    if (!lm.isLocationAvailable) return browserLoc();
+    if (!lm.isAccessGranted){ lm.openSettings(); return; }
+    lm.getLocation(l => l ? setLoc(l.latitude, l.longitude) : ($('locInfo').textContent = 'Lokatsiya olinmadi — manzilni yozing.'));
+  });
+};
+
+$('submit').onclick = async () => {
+  $('err').textContent = '';
+  const phone = $('phone').value.trim();
+  if (!/^\+?[\d\s()-]{9,20}$/.test(phone)) return $('err').textContent = "Telefon raqamini to'g'ri kiriting";
+  if (!loc && !$('addr').value.trim()) return $('err').textContent = "Lokatsiya yuboring yoki manzil yozing";
+  if (!tg?.initData) return $('err').textContent = "Iltimos, do'konni Telegram ichida oching";
+  const btn = $('submit'); btn.disabled = true; btn.textContent = 'Yuborilmoqda...';
+  try{
+    const r = await fetch('/api/order', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({
+      init_data: tg.initData, product_id: cur.id, qty, color, phone,
+      address: $('addr').value, comment: $('comment').value,
+      lat: loc?.lat ?? null, lon: loc?.lon ?? null,
+    })});
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.detail || 'Xatolik');
+    $('doneTitle').textContent = `Buyurtma #${j.order_id} qabul qilindi!`;
+    tg.HapticFeedback?.notificationOccurred('success');
+    show('done');
+  }catch(e){
+    $('err').textContent = (typeof e.message === 'string' ? e.message : 'Xatolik') || 'Xatolik, qayta urinib ko\'ring';
+  }finally{ btn.disabled = false; btn.textContent = 'Buyurtma berish'; }
+};
+
+load();
+</script>
+</body>
+</html>

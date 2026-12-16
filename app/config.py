@@ -8,3 +8,13 @@ SHEET_ID = os.environ["SHEET_ID"]
 GOOGLE_CREDS_JSON = os.environ["GOOGLE_CREDS_JSON"]
 WEBAPP_URL = os.environ.get("WEBAPP_URL", "").rstrip("/")
 DISABLE_POLLING = os.environ.get("DISABLE_POLLING") == "1"
+
+# Do'kon nomi va mijoz bog'lanishi uchun kontaktlar
+STORE_NAME = os.environ.get("STORE_NAME", "3D Do'kon")
+CONTACT_PHONE = os.environ.get("CONTACT_PHONE", "")      # masalan +998901234567
+CONTACT_TG = os.environ.get("CONTACT_TG", "")            # @username yoki https://t.me/username
+
+# Yuklangan rasmlar Telegram'da saqlanadi (bepul va doimiy).
+# Bo'sh bo'lsa birinchi adminning shaxsiy chati ishlatiladi.
+_storage = os.environ.get("STORAGE_CHAT_ID", "").strip()
+STORAGE_CHAT_ID = int(_storage) if _storage else (ADMIN_IDS[0] if ADMIN_IDS else 0)

@@ -117,12 +117,20 @@ async def post(m: Message, command: CommandObject):
         return await m.answer("Mahsulot topilmadi (Products varag'ini tekshiring).")
     link = f"https://t.me/{config.BOT_USERNAME}/{config.APP_SHORT_NAME}?startapp=p{p['id']}"
     kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="🛒 Buyurtma berish", url=link)]])
-    caption = f"<b>{e(p['name'])}</b>\n💰 {p['price']:,} so'm"
+    caption = f"<b>{e(p['name'])}</b>"
+    if p["description"]:
+        short = p["description"][:140] + ("…" if len(p["description"]) > 140 else "")
+        caption += f"\n{e(short)}"
+    caption += f"\n\n💰 <b>{p['price']:,} so'm</b>".replace(",", " ")
     if p["colors"]:
         caption += f"\n🎨 {e(', '.join(p['colors']))}"
     try:
-        if p["photo"]:
-            await bot.send_photo(parts[1], p["photo"], caption=caption, reply_markup=kb)
+        photo = ""
+        if p["refs"]:
+            first = p["refs"][0]
+            photo = first if sheets.is_file_id(first) else p["photos"][0]
+        if photo:
+            await bot.send_photo(parts[1], photo, caption=caption, reply_markup=kb)
         else:
             await bot.send_message(parts[1], caption, reply_markup=kb)
         await m.answer("✅ E'lon joylandi.")

@@ -74,6 +74,21 @@ Kanalga rasm + narx + "🛒 Buyurtma berish" tugmasi chiqadi, bosilganda mini ap
 
 **Buyurtmalar.** Yangi buyurtma kelganda botdan xabar (lokatsiya bilan) keladi. Mini app ichidagi "Buyurtmalar" bo'limida ham ro'yxat bor: ✅ Qabul qilish · 📦 Yuborildi · 🎉 Yetkazildi · ❌ Bekor. Bosilganda Sheet'dagi `status` yangilanadi va mijozga Telegram'da xabar boradi. Mijoz telefoni, Telegram havolasi va xarita havolasi shu yerda.
 
+## 6. Yangiliklar (v4)
+
+- **Bitta tugma bilan til (UZ/RU) va tun/kun rejimi** — tanlov eslab qolinadi. Mahsulotlarga ruscha nom/tavsif ixtiyoriy kiritiladi.
+- **Aksiyalar** (Boshqaruv → Aksiyalar): foizli chegirma (sana oralig'i bilan), "kamida N dona olsangiz -X%", va **bonus** ("N dona olsangiz bitta kichik mahsulot sovg'a"). Chegirmalar qo'shilmaydi, eng yaxshisi qo'llanadi.
+- **Tayyor setlar** (Boshqaruv → Setlar): bir nechta mahsulot qat'iy narxda; mijoz qancha tejashi ko'rsatiladi.
+- **Ombor** (Boshqaruv → Ombor): tayyor mahsulot soni. Tayyor bo'lmasa ham buyurtma qilish mumkin — "buyurtma bo'yicha tayyorlanadi" (`PREORDER_DAYS` kun yoki mahsulotdagi `lead_days`).
+- **Hisobot**: bugun/hafta/oy savdo, kunlik–haftalik–oylik grafik, eng ko'p sotilganlar, ombor qiymati. Savdo = status "Yetkazildi".
+- **Tarix**: "Yetkazildi" va "Bekor qilindi" buyurtmalar Tarix bo'limiga o'tadi. Bekor qilinsa ombor qaytariladi.
+- Buyurtma holatlari: Yangi → Qabul qilindi → Tayyorlanmoqda → Yuborildi → Yetkazildi.
+- `/post ID @kanal ru` — ruscha e'lon.
+
+**Sheet o'zgarishlari (avtomatik).** `Products`ga `stock`, `lead_days` ustunlari qo'shiladi; yangi `Promos` va `Sets` varaqlari yaratiladi; `Orders` ga `til, lines, chegirma, bonus, yopilgan` ustunlari qo'shiladi (eski buyurtmalar saqlanadi). Qo'lda hech narsa qilish shart emas.
+
+**Yangi sozlamalar:** `PREORDER_DAYS` (standart 3), `LOW_STOCK` (standart 3).
+
 ## Eslatma
 
 - Bot polling rejimida ishlaydi — faqat **bitta nusxa** ishlashi kerak.

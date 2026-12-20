@@ -91,6 +91,8 @@ def public_product(p: dict, promos: list, day: dt.date, by_id: dict, default_day
     bonus.sort(key=lambda b: b["min"])
     out = {k: p[k] for k in ("id", "name", "name_ru", "price", "photos", "colors", "description",
                               "description_ru", "category", "active", "stock")}
+    refs = p["refs"]
+    out["color_photos"] = {c: refs.index(r) for c, r in (p.get("color_refs") or {}).items() if r in refs and c in p["colors"]}
     if admin:
         out["refs"] = p["refs"]
         out["lead_days_raw"] = p.get("lead_days")

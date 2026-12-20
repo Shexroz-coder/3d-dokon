@@ -295,6 +295,7 @@ class ProductIn(BaseModel):
     description: str = Field("", max_length=600)
     colors: list[str] = Field(default_factory=list, max_length=12)
     photos: list[str] = Field(default_factory=list, max_length=8)
+    color_refs: dict[str, str] = Field(default_factory=dict, max_length=12)   # rang -> rasm ref
     active: bool = True
     category: int | None = None
     name_ru: str = Field("", max_length=80)
@@ -329,6 +330,7 @@ class ProductIn(BaseModel):
 async def _clean_product(p: ProductIn) -> dict:
     """Mavjud bo'lmagan kategoriyani olib tashlaydi."""
     d = p.model_dump()
+    d["color_refs"] = {c: r for c, r in d["color_refs"].items() if c in d["colors"] and r in d["photos"]}
     if d["category"] is not None:
         known = {c["id"] for c in await asyncio.to_thread(sheets.categories)}
         if d["category"] not in known:

@@ -31,7 +31,7 @@ ORDER_HEADERS = [
 PROMO_HEADERS = ["id", "title_uz", "title_ru", "type", "products", "percent", "min_qty",
                  "bonus_product", "bonus_qty", "start", "end", "active"]
 SET_HEADERS = ["id", "name_uz", "name_ru", "desc_uz", "desc_ru", "items", "price", "photo", "active", "sort"]
-PRODUCT_EXTRA = ["category", "name_ru", "description_ru", "stock", "lead_days"]
+PRODUCT_EXTRA = ["category", "name_ru", "description_ru", "stock", "lead_days", "color_photos"]
 CAT_HEADERS = ["id", "name_uz", "name_ru", "emoji", "sort"]
 CAT_SEED = [
     ("Breloklar", "Брелоки", "🔑"),
@@ -174,6 +174,7 @@ def _load() -> list:
             "refs": refs,
             "photos": [photo_url(x) for x in refs],
             "colors": _split(r.get("colors", "")),
+            "color_refs": _color_refs(r.get("color_photos", "")),
             "description": str(r.get("description", "")).strip(),
             "name_ru": str(r.get("name_ru", "")).strip(),
             "description_ru": str(r.get("description_ru", "")).strip(),
@@ -183,6 +184,15 @@ def _load() -> list:
             "active": str(r.get("active", "1")).strip().lower() in ("1", "true", "ha", "yes", ""),
         })
     return out
+
+
+def _color_refs(raw) -> dict:
+    """color_photos ustuni: JSON {rang: rasm_ref}."""
+    try:
+        d = json.loads(str(raw or "").strip() or "{}")
+    except ValueError:
+        return {}
+    return {str(k): str(v) for k, v in d.items() if isinstance(d, dict) and v} if isinstance(d, dict) else {}
 
 
 def products(include_hidden: bool = False, force: bool = False) -> list:
@@ -204,6 +214,7 @@ def _fmt(d: dict) -> dict:
         "price": int(d["price"]),
         "photo": ", ".join(d.get("photos", [])),
         "colors": ", ".join(d.get("colors", [])),
+        "color_photos": json.dumps(d.get("color_refs") or {}, ensure_ascii=False) if d.get("color_refs") else "",
         "description": str(d.get("description", "")).strip(),
         "active": 1 if d.get("active", True) else 0,
         "category": d.get("category") or "",

@@ -140,7 +140,7 @@ function openInventory() {
 }
 
 /* ---------- rasm tanlash (mahsulot va set uchun umumiy) ---------- */
-function photoUI(host, photos, max) {
+function photoUI(host, photos, max, onchange) {
   host.innerHTML = `<div class="pgrid"></div><input type="file" accept="image/*" multiple hidden>`;
   const grid = $('.pgrid', host), file = $('input', host);
   const draw = () => {
@@ -148,6 +148,7 @@ function photoUI(host, photos, max) {
       : `<div class="pt"><img src="${esc(thumb(ph.url, 400))}" alt=""><button class="x" data-rm="${i}" type="button" aria-label="${t('remove')}">${ic('x')}</button>
          ${i === 0 ? `<span class="cov">${t('cover')}</span>` : `<button class="star" data-cover="${i}" type="button">${t('make_cover')}</button>`}</div>`).join('')
       + (photos.length < max ? `<button class="addp" data-add type="button">${ic('image', 's26')}<span>${t('add_photo')}</span></button>` : '');
+    if (onchange) onchange();
   };
   grid.onclick = e => {
     if (e.target.closest('[data-add]')) return file.click();
@@ -191,6 +192,7 @@ window.openEditor = function (p) {
       <div class="field"><label>${t('p_desc')}</label><textarea class="inp" id="f_desc" rows="3" maxlength="600" placeholder="${esc(t('p_desc_ph'))}">${esc(p ? p.description : '')}</textarea></div>
       <div class="field"><label>${t('p_cat')}</label><div class="chips" id="f_cats"></div></div>
       <div class="field"><label>${t('p_colors')} <span>${t('p_colors_hint')}</span></label><input class="inp" id="f_colors" placeholder="${esc(t('p_colors_ph'))}" value="${esc(p ? p.colors.join(', ') : '')}"></div>
+      <div id="cph"></div>
       <details class="ru-box" ${hasRu ? 'open' : ''}><summary>${t('ru_section')}</summary>
         <div class="field"><label>${t('name_ru')}</label><input class="inp" id="f_name_ru" maxlength="80" value="${esc(p ? p.name_ru : '')}"></div>
         <div class="field"><label>${t('desc_ru')}</label><textarea class="inp" id="f_desc_ru" rows="3" maxlength="600">${esc(p ? p.description_ru : '')}</textarea></div></details>
@@ -198,7 +200,18 @@ window.openEditor = function (p) {
       <div class="err" id="eerr"></div>
       ${p ? `<button class="cta danger" id="delBtn" style="width:100%;margin-top:6px">${t('delete_product')}</button>` : ''}
     </div><div class="ebar"><button class="cta" id="saveBtn">${t('save')}</button></div></div>`;
-  photoUI($('#ph', el), ed.photos, 8);
+  ed.cp = Object.assign({}, p && p.refs ? Object.fromEntries(Object.entries(p.color_photos || {}).map(([c, i]) => [c, p.refs[i]]).filter(x => x[1])) : {});
+  const colorList = () => $('#f_colors').value.split(',').map(s => s.trim()).filter(Boolean);
+  const drawCP = () => {
+    const cols = colorList(), ready = ed.photos.filter(x => x.ref);
+    for (const c of Object.keys(ed.cp)) if (!cols.includes(c) || !ready.some(x => x.ref === ed.cp[c])) delete ed.cp[c];
+    $('#cph').innerHTML = cols.length && ready.length ? `<div class="field cph"><label>${t('color_photo')} <span>${t('color_photo_hint')}</span></label>` + cols.map(c => `<div class="cprow"><b>${swatch(c)}${esc(cdisp(c))}</b><div class="cpthumbs">` +
+      `<button type="button" class="cpt none ${ed.cp[c] ? '' : 'on'}" data-cc="${esc(c)}" data-r="">${t('no_photo')}</button>` +
+      ready.map(x => `<button type="button" class="cpt ${ed.cp[c] === x.ref ? 'on' : ''}" data-cc="${esc(c)}" data-r="${esc(x.ref)}"><img src="${esc(thumb(x.url, 400))}" alt=""></button>`).join('') + `</div></div>`).join('') + `</div>` : '';
+  };
+  $('#cph').onclick = e => { const b = e.target.closest('[data-cc]'); if (!b) return; if (b.dataset.r) ed.cp[b.dataset.cc] = b.dataset.r; else delete ed.cp[b.dataset.cc]; drawCP(); };
+  $('#f_colors').addEventListener('input', drawCP);
+  photoUI($('#ph', el), ed.photos, 8, drawCP);
   const drawCats = () => { const chip = (id, label) => `<button class="chip ${ed.category === id ? 'on' : ''}" data-ec="${id === null ? '' : id}" type="button">${label}</button>`;
     $('#f_cats').innerHTML = chip(null, t('no_cat')) + state.cats.map(c => chip(c.id, (c.emoji ? esc(c.emoji) + ' ' : '') + esc(cname(c)))).join(''); };
   drawCats();
@@ -218,7 +231,7 @@ window.openEditor = function (p) {
     const stock = parseInt($('#f_stock').value.replace(/\D/g, ''), 10), lead = parseInt($('#f_lead').value.replace(/\D/g, ''), 10);
     const body = { name, price, description: $('#f_desc').value.trim(), active: ed.active, category: ed.category,
       name_ru: $('#f_name_ru').value.trim(), description_ru: $('#f_desc_ru').value.trim(),
-      colors: $('#f_colors').value.split(',').map(s => s.trim()).filter(Boolean), photos: ed.photos.map(x => x.ref),
+      colors: $('#f_colors').value.split(',').map(s => s.trim()).filter(Boolean), photos: ed.photos.map(x => x.ref), color_refs: ed.cp,
       stock: (ed.stockTouched || !ed.id) ? (isNaN(stock) ? 0 : stock) : null, lead_days: (ed.leadTouched || !ed.id) ? (isNaN(lead) ? 0 : lead) : null };
     const btn = $('#saveBtn'); btn.disabled = true; btn.textContent = t('saving');
     try {

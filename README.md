@@ -85,7 +85,7 @@ Kanalga rasm + narx + "🛒 Buyurtma berish" tugmasi chiqadi, bosilganda mini ap
 - Buyurtma holatlari: Yangi → Qabul qilindi → Tayyorlanmoqda → Yuborildi → Yetkazildi.
 - `/post ID @kanal ru` — ruscha e'lon.
 
-**Sheet o'zgarishlari (avtomatik).** `Products`ga `stock`, `lead_days` ustunlari qo'shiladi; yangi `Promos` va `Sets` varaqlari yaratiladi; `Orders` ga `til, lines, chegirma, bonus, yopilgan` ustunlari qo'shiladi (eski buyurtmalar saqlanadi). Qo'lda hech narsa qilish shart emas.
+**Sheet o'zgarishlari (avtomatik).** `Products`ga `stock`, `lead_days`, `color_photos` ustunlari qo'shiladi; yangi `Promos` va `Sets` varaqlari yaratiladi; `Orders` ga `til, lines, chegirma, bonus, yopilgan` ustunlari qo'shiladi (eski buyurtmalar saqlanadi). Qo'lda hech narsa qilish shart emas.
 
 **Yangi sozlamalar:** `PREORDER_DAYS` (standart 3), `LOW_STOCK` (standart 3).
 

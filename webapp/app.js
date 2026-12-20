@@ -366,9 +366,14 @@ function renderDetail() {
       ${adm ? '' : `<button class="cta ghost icon" data-act="cart" aria-label="${t('add_cart')}">${ic('bag', 's22')}</button>`}
       <button class="cta" data-act="buy">${t('order_btn')}</button></div>
   </div>`;
-  updDetail();
+  updDetail(); showColorPhoto(true);
   const gal = $('#gal'), dots = $$('#dots i');
   if (dots.length) gal.addEventListener('scroll', () => { const i = Math.round(gal.scrollLeft / gal.clientWidth); dots.forEach((d, k) => d.classList.toggle('on', k === i)); }, { passive: true });
+}
+function showColorPhoto(instant) {
+  const gal = $('#gal'); if (!gal || !cur || cur.kind !== 'p' || !cur.p.photos.length) return;
+  const i = (cur.p.color_photos || {})[cur.color]; if (i === undefined) return;
+  gal.scrollTo({ left: i * gal.clientWidth, behavior: instant ? 'auto' : 'smooth' });
 }
 function updDetail() {
   if (cur.kind === 's') return updSetDetail();
@@ -432,7 +437,7 @@ function updSetDetail() {
 }
 $('#detail').addEventListener('click', e => {
   const chip = e.target.closest('.chip');
-  if (chip) { cur.color = chip.dataset.c; $$('#chips .chip').forEach(x => x.classList.toggle('on', x === chip)); return updDetail(); }
+  if (chip) { cur.color = chip.dataset.c; $$('#chips .chip').forEach(x => x.classList.toggle('on', x === chip)); showColorPhoto(); return updDetail(); }
   const a = e.target.closest('[data-act]'); if (!a || !cur) return;
   const act = a.dataset.act, cap = cur.kind === 's' ? 20 : 50;
   if (act === 'close') popLayer();
@@ -447,8 +452,9 @@ $('#detail').addEventListener('click', e => {
 
 /* ================= savat ================= */
 function lineName(l) { return l.k === 's' ? sname(l.s) : pname(l.p); }
+function colorPhoto(p, color) { const i = (p.color_photos || {})[color]; return i === undefined ? 0 : i; }
 function lineThumb(l) {
-  const u = l.k === 's' ? (l.s.photos[0] || (l.s.items.find(i => i.photo) || {}).photo) : l.p.photos[0];
+  const u = l.k === 's' ? (l.s.photos[0] || (l.s.items.find(i => i.photo) || {}).photo) : (l.p.photos[colorPhoto(l.p, l.color)] || l.p.photos[0]);
   return u ? `<img src="${esc(thumb(u, 400))}" alt="">` : ic(l.k === 's' ? 'gift' : 'flower', 's22');
 }
 function renderCart() {

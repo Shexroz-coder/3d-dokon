@@ -478,3 +478,15 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
 .cpt{flex:none;width:58px;height:58px;border-radius:14px;overflow:hidden;border:2.5px solid var(--line);background:var(--surface);display:grid;place-items:center;font-size:12px;font-weight:800;color:var(--muted);transition:transform .15s,border-color .2s}
 .cpt img{width:100%;height:100%;object-fit:cover}
 .cpt.on{border-color:var(--accent);box-shadow:0 6px 14px -6px var(--accent);transform:scale(1.06)}
+.mcard.wide{grid-column:1/-1;background:var(--grad-soft)}
+.imp .istep{display:flex;gap:12px;margin-bottom:14px}.imp .istep .n{flex:none;width:30px;height:30px;border-radius:50%;background:var(--grad);color:#fff;display:grid;place-items:center;font-weight:900}
+.imp .istep b{display:block}.imp .istep small{display:block;color:var(--muted);margin:2px 0 8px;font-size:13px}
+.dropz{width:100%;margin:6px 0 14px;padding:26px 14px;border:2.5px dashed var(--accent);border-radius:22px;background:var(--rose);color:var(--accent);display:flex;flex-direction:column;align-items:center;gap:6px;font-size:16px;transition:transform .15s}
+.dropz:active{transform:scale(.98)}.dropz small{color:var(--muted);font-weight:700}
+.imp-prog,.imp-ok,.imp-err{border-radius:18px;padding:14px;margin-top:8px;background:var(--surface);border:1.5px solid var(--line)}
+.imp-prog .bar{height:10px;border-radius:99px;background:var(--rose);overflow:hidden;margin:10px 0 6px}.imp-prog .bar i{display:block;height:100%;background:var(--grad);border-radius:99px;transition:width .5s}
+.imp-prog small,.imp-err small{color:var(--muted)}
+.imp-err{border-color:var(--danger,#e11d48)}.imp-err>b{display:flex;gap:6px;align-items:center;color:var(--danger,#e11d48);margin-bottom:6px}
+.imp-err .er{padding:6px 0;border-top:1px dashed var(--line);font-size:14px}.imp-err .er span{display:inline-block;margin-right:8px;padding:1px 8px;border-radius:99px;background:var(--rose);color:var(--accent);font-weight:900;font-size:12px}
+.imp-ok{text-align:center;color:var(--accent)}.imp-ok>b{display:block;font-size:20px;margin:4px 0 10px}
+.imp-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.imp-stats div{background:var(--rose);border-radius:14px;padding:10px 4px}.imp-stats b{display:block;font-size:20px}.imp-stats small{color:var(--muted);font-size:11.5px}

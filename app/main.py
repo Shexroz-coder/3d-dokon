@@ -17,7 +17,9 @@ from PIL import Image, ImageOps
 from pydantic import BaseModel, Field, field_validator, model_validator
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import config, pricing, sheets, stats
+from aiogram.exceptions import TelegramRetryAfter
+
+from . import config, importer, pricing, sheets, stats
 from .auth import validate_init_data
 from .bot import CUSTOMER_MSG, STATUSES, bot, dp, notify_admins
 
@@ -41,6 +43,9 @@ MSG = {  # foydalanuvchiga ko'rinadigan xatolar: (o'zbekcha, ruscha). HTTPExcept
     "price_changed": ("Narxlar yangilandi. Savatni tekshirib, qayta tasdiqlang.",
                       "Цены обновились. Проверьте корзину и подтвердите снова."),
     "too_many": ("Juda ko'p buyurtma. Birozdan keyin urinib ko'ring.", "Слишком много заказов. Попробуйте позже."),
+    "import_big": ("Fayl juda katta (40 MB dan oshmasin)", "Файл слишком большой (не более 40 МБ)"),
+    "import_busy": ("Boshqa import hali tugamadi, biroz kuting", "Другой импорт ещё идёт, подождите"),
+    "no_job": ("Import topilmadi", "Импорт не найден"),
     "too_big": ("Rasm juda katta (12 MB dan oshmasin)", "Фото слишком большое (не более 12 МБ)"),
     "no_image": ("Rasm topilmadi yoki juda katta", "Фото не найдено или слишком большое"),
     "img_read": ("Rasmni o'qib bo'lmadi", "Не удалось прочитать фото"),
@@ -727,7 +732,137 @@ async def my_orders(request: Request):
     return await asyncio.to_thread(work)
 
 
-ASSETS = {"app.css", "app.js", "i18n.js", "admin.js"}
+ASSETS = {"app.css", "app.js", "i18n.js", "admin.js", "shablon.xlsx"}
+
+
+# ------------------------------------------------------- ommaviy import (Excel + rasmlar)
+MAX_IMPORT = 40 * 1024 * 1024
+_jobs: OrderedDict = OrderedDict()
+_job_tasks: set = set()
+
+
+async def _upload_jpeg(jpeg: bytes):
+    for _ in range(4):
+        try:
+            msg = await bot.send_photo(config.STORAGE_CHAT_ID, BufferedInputFile(jpeg, "photo.jpg"), disable_notification=True)
+            return msg.photo[-1].file_id
+        except TelegramRetryAfter as ex:
+            await asyncio.sleep(min(ex.retry_after + 1, 30))
+        except Exception as ex:
+            print("import upload error:", ex)
+            await asyncio.sleep(1.5)
+    return None
+
+
+async def _run_import(job: dict, parsed: dict, lang: str):
+    try:
+        rows, images, warns = parsed["rows"], parsed["images"], []
+        used = list(dict.fromkeys(x for r in rows for x in r["photos"] if x.startswith("file:")))
+        job.update(phase="images", total=len(used), done=0)
+        refs = {}
+        for key in used:
+            name = key[5:]
+            try:
+                jpeg = await asyncio.to_thread(_prepare_image, images[name])
+            except Exception:
+                warns.append(importer.img_error(lang, "img_bad", name)); refs[key] = None; job["done"] += 1
+                continue
+            ref = await _upload_jpeg(jpeg)
+            if not ref:
+                warns.append(importer.img_error(lang, "img_fail", name))
+            refs[key] = ref
+            job["done"] += 1
+        job.update(phase="save")
+        cats = await asyncio.to_thread(sheets.categories, True)
+        cmap = {}
+        for c in cats:
+            cmap.setdefault(c["name_uz"].strip().lower(), c["id"])
+            if c.get("name_ru"):
+                cmap.setdefault(c["name_ru"].strip().lower(), c["id"])
+        made = 0
+
+        async def cat_id(uz, ru):
+            nonlocal made
+            for n in (uz, ru):
+                if n and n.strip().lower() in cmap:
+                    return cmap[n.strip().lower()]
+            if not (uz or ru):
+                return None
+            cid = await asyncio.to_thread(sheets.add_category, {"name_uz": (uz or ru)[:40], "name_ru": (ru or "")[:40], "emoji": ""})
+            made += 1
+            for n in (uz, ru):
+                if n:
+                    cmap[n.strip().lower()] = cid
+            return cid
+        items = []
+        for r in rows:
+            res = lambda x: refs.get(x, x) if x.startswith("file:") else x
+            photos = [p for p in (res(x) for x in r["photos"]) if p]
+            cref = {c: res(x) for c, x in r["color_refs"].items() if res(x)}
+            cid = await cat_id(r["cat_uz"], r["cat_ru"])
+            d = {"name": r["name"], "price": r["price"], "photos": photos, "colors": r["colors"], "color_refs": cref,
+                 "description": r["description"], "name_ru": r["name_ru"], "description_ru": r["description_ru"],
+                 "category": cid, "stock": r["stock"], "lead_days": r["lead_days"],
+                 "active": True if r["active"] is None else r["active"]}
+            blank = set()
+            if not photos: blank |= {"photo", "color_photos"}
+            if not r["colors"]: blank.add("colors")
+            if not r["description"]: blank.add("description")
+            if not r["name_ru"]: blank.add("name_ru")
+            if not r["description_ru"]: blank.add("description_ru")
+            if cid is None: blank.add("category")
+            if r["active"] is None: blank.add("active")
+            items.append({"d": d, "blank": blank})
+        out = await asyncio.to_thread(sheets.bulk_upsert, items)
+        job.update(phase="done", status="done", result={"added": out["added"], "updated": out["updated"],
+                   "cats": made, "images": sum(1 for v in refs.values() if v), "warnings": warns})
+    except Exception as ex:
+        print("import error:", repr(ex))
+        job.update(phase="error", status="error", error=str(ex)[:200])
+
+
+@app.post("/api/admin/import")
+async def api_import(request: Request, user=Depends(require_admin)):
+    """Tanasi: .zip (Excel + rasmlar) yoki .xlsx. Tekshiruvdan o'tsa fon vazifasi boshlanadi."""
+    lang = lang_of(request)
+    try:
+        size = int(request.headers.get("content-length", "0"))
+    except ValueError:
+        size = 0
+    if size > MAX_IMPORT:
+        raise HTTPException(413, "@import_big")
+    if any(j["status"] == "run" for j in _jobs.values()):
+        raise HTTPException(409, "@import_busy")
+    raw = await request.body()
+    if not raw or len(raw) > MAX_IMPORT:
+        raise HTTPException(413, "@import_big")
+    if not config.STORAGE_CHAT_ID:
+        raise HTTPException(500, "@no_storage")
+    try:
+        parsed = await asyncio.to_thread(importer.parse, raw, lang)
+    except importer.ImportError_ as ex:
+        return JSONResponse({"ok": False, "errors": [{"row": 0, "msg": ex.msg}]}, status_code=422)
+    if parsed["errors"]:
+        return JSONResponse({"ok": False, "errors": parsed["errors"][:60], "more": max(0, len(parsed["errors"]) - 60)}, status_code=422)
+    have = {p["name"].strip().lower() for p in await asyncio.to_thread(sheets.products, True, True)}
+    n_upd = sum(1 for r in parsed["rows"] if r["name"].strip().lower() in have)
+    jid = "j%d" % int(time.time() * 1000)
+    job = {"status": "run", "phase": "images", "done": 0, "total": 0, "user": user["id"]}
+    _jobs[jid] = job
+    while len(_jobs) > 12:
+        _jobs.popitem(last=False)
+    t = asyncio.create_task(_run_import(job, parsed, lang))
+    _job_tasks.add(t); t.add_done_callback(_job_tasks.discard)
+    return {"ok": True, "job": jid, "rows": len(parsed["rows"]), "update": n_upd, "new": len(parsed["rows"]) - n_upd,
+            "images": len({x for r in parsed["rows"] for x in r["photos"]})}
+
+
+@app.get("/api/admin/import/{jid}")
+async def api_import_status(jid: str, _=Depends(require_admin)):
+    j = _jobs.get(jid)
+    if not j:
+        raise HTTPException(404, "@no_job")
+    return {k: v for k, v in j.items() if k != "user"}
 
 
 @app.get("/assets/{name}")

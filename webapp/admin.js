@@ -108,11 +108,12 @@ function renderManage() {
     ${card('inv', 'box', 'm_inventory', t('m_inventory_sub'), state.products.length, lowN > 0)}
     ${card('promos', 'tag', 'm_promos', t('m_promos_sub'), `${live}/${state.promos.length}`)}
     ${card('sets', 'gift', 'm_sets', t('m_sets_sub'), state.sets.length)}
-    ${card('cats', 'layers', 'm_cats', t('m_cats_sub'), state.cats.length)}</div>`;
+    ${card('cats', 'layers', 'm_cats', t('m_cats_sub'), state.cats.length)}
+    <button class="mcard wide" data-m="import"><span class="mi">${ic('sparkle', 's26')}</span><b>${t('m_import')}</b><small>${t('m_import_sub')}</small><span class="cnt">${ic('plus', 's16')}</span></button></div>`;
 }
 $('#viewManage').addEventListener('click', e => {
   const m = e.target.closest('[data-m]'); if (!m) return;
-  ({ inv: openInventory, promos: openPromos, sets: openSets, cats: openCatsManager })[m.dataset.m]();
+  ({ inv: openInventory, promos: openPromos, sets: openSets, cats: openCatsManager, import: openImport })[m.dataset.m]();
 });
 
 /* ---------- ombor ---------- */
@@ -137,6 +138,64 @@ function openInventory() {
   };
   el.onchange = e => { if (e.target.matches('.inv input')) { const v = parseInt(e.target.value.replace(/\D/g, ''), 10); save(+e.target.closest('.inv').dataset.id, { value: isNaN(v) ? 0 : v }); } };
   draw(); el.scrollTop = 0; pushLayer(el);
+}
+
+/* ---------- ommaviy import (Excel + rasmlar ZIP) ---------- */
+function openImport() {
+  const el = $('#editor2'); let busy = false, timer = null;
+  const head = `<div class="ehead"><button class="round" data-act="close" aria-label="${t('back')}">${ic('back', 's22')}</button><h2>${t('m_import')}</h2></div>`;
+  const home = () => {
+    el.innerHTML = `<div class="page">${head}<div class="ebody imp">
+      <div class="istep"><span class="n">1</span><div><b>${t('imp_s1')}</b><small>${t('imp_s1_sub')}</small><button class="cta ghost sm" id="impTpl" type="button">${ic('list', 's18')} ${t('imp_dl')}</button></div></div>
+      <div class="istep"><span class="n">2</span><div><b>${t('imp_s2')}</b><small>${t('imp_s2_sub')}</small></div></div>
+      <div class="istep"><span class="n">3</span><div><b>${t('imp_s3')}</b><small>${t('imp_s3_sub')}</small></div></div>
+      <button class="dropz" id="impPick" type="button">${ic('sparkle', 's36')}<b>${t('imp_pick')}</b><small>.zip / .xlsx · ${t('imp_max')}</small></button>
+      <input type="file" id="impFile" accept=".zip,.xlsx,application/zip,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+      <div id="impOut"></div></div></div>`;
+  };
+  const showErrors = (j) => {
+    $('#impOut').innerHTML = `<div class="imp-err"><b>${ic('alert', 's18')} ${t('imp_errors')}</b>${j.errors.map(e => `<div class="er">${e.row ? `<span>${t('imp_row')} ${e.row}</span>` : ''}${esc(e.msg)}</div>`).join('')}${j.more ? `<div class="er">+${j.more}</div>` : ''}<small>${t('imp_fix')}</small></div>`;
+  };
+  const poll = (jid) => {
+    const out = $('#impOut');
+    const tick = async () => {
+      let j; try { j = await api('/api/admin/import/' + jid); } catch (e) { out.innerHTML = `<div class="imp-err"><div class="er">${esc(e.message)}</div></div>`; busy = false; return; }
+      if (j.status === 'run') {
+        const pc = j.phase === 'images' && j.total ? Math.round(100 * j.done / j.total) : j.phase === 'save' ? 96 : 2;
+        out.innerHTML = `<div class="imp-prog"><b>${j.phase === 'save' ? t('imp_saving') : t('imp_uploading', { a: j.done, b: j.total })}</b><div class="bar"><i style="width:${pc}%"></i></div><small>${t('imp_wait')}</small></div>`;
+        timer = setTimeout(tick, 900); return;
+      }
+      busy = false;
+      if (j.status === 'error') { out.innerHTML = `<div class="imp-err"><div class="er">${t('generic_err')} ${esc(j.error || '')}</div></div>`; return; }
+      const r = j.result; confetti && confetti();
+      out.innerHTML = `<div class="imp-ok">${ic('check', 's36')}<b>${t('imp_done')}</b>
+        <div class="imp-stats"><div><b>${r.added}</b><small>${t('imp_added')}</small></div><div><b>${r.updated}</b><small>${t('imp_updated')}</small></div><div><b>${r.cats}</b><small>${t('imp_cats')}</small></div><div><b>${r.images}</b><small>${t('imp_imgs')}</small></div></div>
+        ${r.warnings.length ? `<div class="imp-err"><b>${ic('alert', 's18')} ${t('imp_warn')}</b>${r.warnings.map(w => `<div class="er">${esc(w)}</div>`).join('')}</div>` : ''}
+        <button class="cta" id="impClose" style="width:100%;margin-top:12px">${t('imp_close')}</button></div>`;
+      await loadShop(true); if (state.tab === 'manage') renderManage();
+    };
+    tick();
+  };
+  el.onclick = e => {
+    if (e.target.closest('[data-act=close]')) { if (busy && !confirm(t('imp_leave'))) return; clearTimeout(timer); return popLayer(); }
+    if (e.target.closest('#impTpl')) { const u = location.origin + '/assets/shablon.xlsx'; return tg && tg.openLink ? tg.openLink(u) : window.open(u, '_blank'); }
+    if (e.target.closest('#impPick') && !busy) return $('#impFile').click();
+    if (e.target.closest('#impClose')) { clearTimeout(timer); popLayer(); }
+  };
+  el.onchange = async e => {
+    if (!e.target.matches('#impFile')) return;
+    const f = e.target.files[0]; e.target.value = ''; if (!f || busy) return;
+    busy = true; const out = $('#impOut');
+    out.innerHTML = `<div class="imp-prog"><b>${t('imp_checking')}</b><div class="bar"><i style="width:8%"></i></div><small>${esc(f.name)} · ${(f.size / 1048576).toFixed(1)} MB</small></div>`;
+    let r, j = null;
+    try { r = await fetch('/api/admin/import', { method: 'POST', headers: { 'X-Init-Data': (tg && tg.initData) || '', 'X-Lang': prefs.lang }, body: f }); try { j = await r.json(); } catch (_) {} }
+    catch (err) { busy = false; out.innerHTML = `<div class="imp-err"><div class="er">${t('net_err')}</div></div>`; return; }
+    if (r.status === 422 && j && j.errors) { busy = false; return showErrors(j); }
+    if (!r.ok || !j || !j.job) { busy = false; out.innerHTML = `<div class="imp-err"><div class="er">${esc((j && typeof j.detail === 'string' && j.detail) || t('generic_err'))}</div></div>`; return; }
+    out.innerHTML = '';
+    poll(j.job);
+  };
+  home(); el.scrollTop = 0; pushLayer(el, () => clearTimeout(timer));
 }
 
 /* ---------- rasm tanlash (mahsulot va set uchun umumiy) ---------- */

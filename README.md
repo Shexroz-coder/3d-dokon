@@ -89,6 +89,10 @@ Kanalga rasm + narx + "🛒 Buyurtma berish" tugmasi chiqadi, bosilganda mini ap
 
 **Yangi sozlamalar:** `PREORDER_DAYS` (standart 3), `LOW_STOCK` (standart 3).
 
+## 7. Ommaviy import (Excel + rasmlar)
+
+Boshqaruv → **Import (Excel)**: «Namuna (Excel)» tugmasi bilan `shablon.xlsx` ni yuklab oling, har bir mahsulot — bitta qator (nom_uz, nom_ru, narx, kategoriya, tavsif, ranglar, rasmlar, rang_rasmlari, ombor, tayyorlash_kun, faol). Excel va rasmlarni **bitta ZIP** qilib yuboring. Xato bo'lsa qator raqami bilan ko'rsatiladi va hech narsa kiritilmaydi. Nomi bir xil mahsulot yangilanadi, bo'sh katak mavjud ma'lumotni o'zgartirmaydi, yo'q kategoriya avtomatik yaratiladi. Yangi kutubxona: `openpyxl` (requirements.txt da).
+
 ## Eslatma
 
 - Bot polling rejimida ishlaydi — faqat **bitta nusxa** ishlashi kerak.

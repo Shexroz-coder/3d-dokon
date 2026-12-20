@@ -283,6 +283,50 @@ def update_product(pid: int, d: dict) -> bool:
         return True
 
 
+def bulk_upsert(items: list) -> dict:
+    """Ko'p mahsulotni bir martada yozadi (Google kvotasini tejash uchun: 1 o'qish + 1-2 yozish).
+
+    item = {"d": mahsulot_dict, "blank": {_fmt kalitlari}} — nom (kichik harf) bo'yicha mavjud bo'lsa yangilanadi,
+    `blank` dagi kalitlar yangilashda tegilmaydi. -> {"added": n, "updated": n, "ids": [...]}"""
+    with _lock:
+        ws = _pws()
+        vals = ws.get_all_values()
+        if not vals:
+            ws.append_row(PRODUCT_FIELDS)
+            vals = [PRODUCT_FIELDS]
+        headers = _ensure_cols(ws, [h.strip().lower() for h in vals[0]], PRODUCT_EXTRA)
+        ncol, nm = len(headers), headers.index("name")
+        by_name = {}
+        for i, r in enumerate(vals[1:], start=2):
+            if r and len(r) > nm and str(r[0]).strip().isdigit():
+                by_name.setdefault(str(r[nm]).strip().lower(), i)
+        next_id = max([int(r[0]) for r in vals[1:] if r and str(r[0]).strip().isdigit()], default=0) + 1
+        upd, new, ids = [], [], []
+        for it in items:
+            d, blank = it["d"], set(it.get("blank", ()))
+            fmt = _fmt(d)
+            idx = by_name.get(str(d["name"]).strip().lower())
+            if idx is not None:
+                row = list(vals[idx - 1]) + [""] * (ncol - len(vals[idx - 1]))
+                for k, v in fmt.items():
+                    if k in headers and k not in blank:
+                        row[headers.index(k)] = v
+                upd.append({"range": f"A{idx}", "values": [row]})
+                ids.append(int(row[0]) if str(row[0]).strip().isdigit() else 0)
+            else:
+                data = {"id": next_id, "stock": 0, **fmt}
+                new.append([data.get(h, "") for h in headers])
+                ids.append(next_id)
+                by_name[str(d["name"]).strip().lower()] = len(vals) + len(new)
+                next_id += 1
+        if upd:
+            ws.batch_update(upd, value_input_option="RAW")
+        if new:
+            ws.append_rows(new, value_input_option="RAW")
+        _invalidate()
+        return {"added": len(new), "updated": len(upd), "ids": ids}
+
+
 def delete_product(pid: int) -> bool:
     with _lock:
         ws = _pws()
